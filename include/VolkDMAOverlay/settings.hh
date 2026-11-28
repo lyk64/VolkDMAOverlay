@@ -289,6 +289,8 @@ namespace volk::config {
     public:
         explicit ValueReader(std::string_view text) : remaining{ text } {}
 
+        [[nodiscard]] bool empty() const noexcept { return remaining.empty(); }
+
         template <typename T>
         [[nodiscard]] bool take(T& out) {
             if constexpr (detail::FloatTuple<T>) {
