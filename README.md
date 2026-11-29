@@ -21,7 +21,7 @@ A Dear ImGui overlay framework built on DirectX 11 for displaying DMA-driven vis
   - Per-app config and asset folders under `C:\Volk`
 
 - **Assets & fonts**
-  - PNG texture loading and caching through WIC, from the asset folder, resources embedded in the exe, or an app-supplied `TextureSource`
+  - PNG textures decoded through WIC, resized to the exact size they are drawn at, and cached, from the asset folder, resources embedded in the exe, or an app-supplied `TextureSource`
   - `tools/embed_textures.py` to downscale PNGs and generate the `.rc` that embeds them, incrementally
   - Embedded Noto Sans with Windows CJK font fallbacks
 

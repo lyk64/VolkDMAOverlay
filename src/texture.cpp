@@ -2,6 +2,7 @@
 #include <VolkLog/log.hh>
 #include <wincodec.h>
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <optional>
 #include <string>
@@ -20,7 +21,7 @@ namespace {
 		UINT height{};
 	};
 
-	std::optional<Image> decode_image(IWICImagingFactory* factory, std::span<const std::byte> bytes) {
+	std::optional<Image> decode_image(IWICImagingFactory* factory, std::span<const std::byte> bytes, int size) {
 		if (!factory)
 			return std::nullopt;
 
@@ -46,12 +47,30 @@ namespace {
 		if (FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom)))
 			return std::nullopt;
 
-		Image image;
-		if (FAILED(converter->GetSize(&image.width, &image.height)))
+		UINT width{}, height{};
+		if (FAILED(converter->GetSize(&width, &height)) || width == 0 || height == 0)
 			return std::nullopt;
 
+		const double scale = static_cast<double>(size) / (std::max)(width, height);
+		Image image{
+			.width = (std::max)(1u, static_cast<UINT>(std::lround(width * scale))),
+			.height = (std::max)(1u, static_cast<UINT>(std::lround(height * scale)))
+		};
+
+		ComPtr<IWICBitmapSource> scaled = converter;
+		if (image.width != width || image.height != height) {
+			ComPtr<IWICBitmapScaler> scaler;
+			if (FAILED(factory->CreateBitmapScaler(&scaler)))
+				return std::nullopt;
+
+			if (FAILED(scaler->Initialize(converter.Get(), image.width, image.height, WICBitmapInterpolationModeHighQualityCubic)))
+				return std::nullopt;
+
+			scaled = scaler;
+		}
+
 		image.pixels.resize(static_cast<size_t>(image.width) * image.height * 4);
-		if (FAILED(converter->CopyPixels(nullptr, image.width * 4, static_cast<UINT>(image.pixels.size()), image.pixels.data())))
+		if (FAILED(scaled->CopyPixels(nullptr, image.width * 4, static_cast<UINT>(image.pixels.size()), image.pixels.data())))
 			return std::nullopt;
 
 		return image;
@@ -152,21 +171,44 @@ TextureCache::~TextureCache() {
 		CoUninitialize();
 }
 
-ImTextureID TextureCache::load(std::string_view name) {
+const TextureCache::Texture& TextureCache::get(std::string_view name, int size) {
 	auto it = cache.find(name);
-	if (it == cache.end()) {
-		ComPtr<ID3D11ShaderResourceView> srv;
-		if (const auto bytes = source ? source(name) : std::span<const std::byte>{}; bytes.empty())
-			logger.warn("Texture {} not found.", name);
-		else if (auto image = decode_image(factory.Get(), bytes))
-			srv = create_texture(dx11, *image);
-		else
-			logger.warn("Failed to decode {}.", name);
+	if (it == cache.end())
+		it = cache.try_emplace(std::string(name)).first;
 
-		it = cache.emplace(name, std::move(srv)).first;
+	auto& sizes = it->second;
+	auto found = sizes.find(size);
+	if (found == sizes.end()) {
+		Texture texture;
+		if (const auto bytes = source ? source(name) : std::span<const std::byte>{}; bytes.empty()) {
+			if (sizes.empty())
+				logger.warn("Texture {} not found.", name);
+		}
+		else if (auto image = decode_image(factory.Get(), bytes, size)) {
+			texture.srv = create_texture(dx11, *image);
+			texture.size = { static_cast<float>(image->width), static_cast<float>(image->height) };
+		}
+		else
+			logger.warn("Failed to decode {} at {} px.", name, size);
+
+		found = sizes.emplace(size, std::move(texture)).first;
 	}
 
-	return reinterpret_cast<ImTextureID>(it->second.Get());
+	return found->second;
+}
+
+bool TextureCache::draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size) {
+	const int pixels = static_cast<int>(std::lround(size));
+	if (pixels <= 0)
+		return false;
+
+	const Texture& texture = get(name, pixels);
+	if (!texture.srv)
+		return false;
+
+	const ImVec2 min{ std::floor(center.x - texture.size.x * 0.5f), std::floor(center.y - texture.size.y * 0.5f) };
+	draw_list->AddImage(reinterpret_cast<ImTextureID>(texture.srv.Get()), min, { min.x + texture.size.x, min.y + texture.size.y });
+	return true;
 }
 
 } // namespace volk::overlay

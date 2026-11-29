@@ -25,14 +25,21 @@ struct TextureCache {
 	TextureCache(DX11& dx11, TextureSource source);
 	~TextureCache();
 
-	[[nodiscard]] ImTextureID load(std::string_view name);
+	bool draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size);
 
 private:
+	struct Texture {
+		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> srv;
+		ImVec2 size{};
+	};
+
+	const Texture& get(std::string_view name, int size);
+
 	DX11& dx11;
 	TextureSource source;
 	Microsoft::WRL::ComPtr<IWICImagingFactory> factory;
 	bool com_initialized{};
-	std::map<std::string, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>, std::less<>> cache;
+	std::map<std::string, std::map<int, Texture>, std::less<>> cache;
 };
 
 } // namespace volk::overlay
