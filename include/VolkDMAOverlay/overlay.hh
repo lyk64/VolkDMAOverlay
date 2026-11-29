@@ -20,6 +20,7 @@ class ScopedFrame;
 
 struct OverlayOptions {
     bool transparent = false;
+    TextureSource texture_source;
 };
 
 struct Overlay {
@@ -57,6 +58,7 @@ private:
 
     // declared after dx11 so texture views release before the device
     std::optional<TextureCache> texture_cache;
+    TextureSource texture_source;
 
     struct Settings {
         struct Display {

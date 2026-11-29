@@ -1,7 +1,10 @@
 #include "include/VolkDMAOverlay/texture.hh"
 #include <VolkLog/log.hh>
 #include <wincodec.h>
+#include <algorithm>
+#include <fstream>
 #include <optional>
+#include <string>
 #include <vector>
 
 using namespace Microsoft::WRL;
@@ -17,12 +20,19 @@ namespace {
 		UINT height{};
 	};
 
-	std::optional<Image> decode_image(IWICImagingFactory* factory, const std::filesystem::path& path) {
+	std::optional<Image> decode_image(IWICImagingFactory* factory, std::span<const std::byte> bytes) {
 		if (!factory)
 			return std::nullopt;
 
+		ComPtr<IWICStream> stream;
+		if (FAILED(factory->CreateStream(&stream)))
+			return std::nullopt;
+
+		if (FAILED(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<std::byte*>(bytes.data())), static_cast<DWORD>(bytes.size()))))
+			return std::nullopt;
+
 		ComPtr<IWICBitmapDecoder> decoder;
-		if (FAILED(factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)))
+		if (FAILED(factory->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder)))
 			return std::nullopt;
 
 		ComPtr<IWICBitmapFrameDecode> frame;
@@ -82,12 +92,52 @@ namespace {
 	}
 } // namespace
 
-TextureCache::TextureCache(DX11& dx11, std::filesystem::path directory, std::string extension)
-	: dx11(dx11), directory(std::move(directory)), extension(std::move(extension)) {
+TextureSource folder_source(std::filesystem::path directory, std::string extension) {
 	std::error_code error;
-	if (!std::filesystem::is_directory(this->directory, error))
-		logger.warn("Asset folder {} not found.", this->directory.string());
+	if (!std::filesystem::is_directory(directory, error))
+		logger.warn("Asset folder {} not found.", directory.string());
 
+	return [directory = std::move(directory), extension = std::move(extension), buffer = std::vector<std::byte>{}](std::string_view name) mutable -> std::span<const std::byte> {
+		auto path = directory / name;
+		path += extension;
+
+		std::ifstream file{ path, std::ios::binary | std::ios::ate };
+		if (!file)
+			return {};
+
+		const auto size = file.tellg();
+		if (size <= 0)
+			return {};
+
+		buffer.resize(static_cast<size_t>(size));
+		file.seekg(0);
+		if (!file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size())))
+			return {};
+
+		return buffer;
+	};
+}
+
+TextureSource resource_source() {
+	return [](std::string_view name) -> std::span<const std::byte> {
+		std::wstring key(name.begin(), name.end());
+		std::ranges::replace(key, L' ', L'_');
+
+		const HRSRC info = FindResource(nullptr, key.c_str(), RT_RCDATA);
+		if (!info)
+			return {};
+
+		const HGLOBAL handle = LoadResource(nullptr, info);
+		const void* data = handle ? LockResource(handle) : nullptr;
+		if (!data)
+			return {};
+
+		return { static_cast<const std::byte*>(data), SizeofResource(nullptr, info) };
+	};
+}
+
+TextureCache::TextureCache(DX11& dx11, TextureSource source)
+	: dx11(dx11), source(std::move(source)) {
 	com_initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
 
 	if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
@@ -105,17 +155,13 @@ TextureCache::~TextureCache() {
 ImTextureID TextureCache::load(std::string_view name) {
 	auto it = cache.find(name);
 	if (it == cache.end()) {
-		auto path = directory / name;
-		path += extension;
-
 		ComPtr<ID3D11ShaderResourceView> srv;
-		std::error_code error;
-		if (!std::filesystem::is_regular_file(path, error))
-			logger.warn("Texture {} not found.", path.string());
-		else if (auto image = decode_image(factory.Get(), path))
+		if (const auto bytes = source ? source(name) : std::span<const std::byte>{}; bytes.empty())
+			logger.warn("Texture {} not found.", name);
+		else if (auto image = decode_image(factory.Get(), bytes))
 			srv = create_texture(dx11, *image);
 		else
-			logger.warn("Failed to decode {}.", path.string());
+			logger.warn("Failed to decode {}.", name);
 
 		it = cache.emplace(name, std::move(srv)).first;
 	}

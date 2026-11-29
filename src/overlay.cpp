@@ -113,12 +113,13 @@ std::filesystem::path Overlay::assets() const {
 TextureCache& Overlay::textures() {
     assert(initialized && "Overlay::textures() requires init()");
     if (!texture_cache)
-        texture_cache.emplace(dx11, assets(), std::string{ asset_extension });
+        texture_cache.emplace(dx11, texture_source ? std::move(texture_source) : folder_source(assets(), asset_extension));
     return *texture_cache;
 }
 
 bool Overlay::init(std::string_view name, Win32::ResizeCallback on_resize, const OverlayOptions& options) {
     app_name = name;
+    texture_source = options.texture_source;
 
     ImGui_ImplWin32_EnableDpiAwareness();
     const UINT width = GetSystemMetrics(SM_CXSCREEN);
