@@ -197,7 +197,7 @@ const TextureCache::Texture& TextureCache::get(std::string_view name, int size) 
 	return found->second;
 }
 
-bool TextureCache::draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size) {
+bool TextureCache::draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size, ImU32 background) {
 	const int pixels = static_cast<int>(std::lround(size));
 	if (pixels <= 0)
 		return false;
@@ -205,6 +205,11 @@ bool TextureCache::draw(ImDrawList* draw_list, std::string_view name, ImVec2 cen
 	const Texture& texture = get(name, pixels);
 	if (!texture.srv)
 		return false;
+
+	if (background) {
+		const ImVec2 tile{ std::floor(center.x - pixels * 0.5f), std::floor(center.y - pixels * 0.5f) };
+		draw_list->AddRectFilled(tile, { tile.x + pixels, tile.y + pixels }, background);
+	}
 
 	const ImVec2 min{ std::floor(center.x - texture.size.x * 0.5f), std::floor(center.y - texture.size.y * 0.5f) };
 	draw_list->AddImage(reinterpret_cast<ImTextureID>(texture.srv.Get()), min, { min.x + texture.size.x, min.y + texture.size.y });

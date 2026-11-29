@@ -25,7 +25,7 @@ struct TextureCache {
 	TextureCache(DX11& dx11, TextureSource source);
 	~TextureCache();
 
-	bool draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size);
+	bool draw(ImDrawList* draw_list, std::string_view name, ImVec2 center, float size, ImU32 background = 0);
 
 private:
 	struct Texture {
