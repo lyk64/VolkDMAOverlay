@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Import after Microsoft.Cpp.props:  <Import Project="external\VolkDMAOverlay\VolkDMAOverlay.props" />
+  If more than one copy of VolkDMAOverlay is imported, the first wins; set VolkDMAOverlayDir first to pick one.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <PropertyGroup Condition="'$(VolkDMAOverlayDir)' == ''">
+    <VolkDMAOverlayDir>$(MSBuildThisFileDirectory)</VolkDMAOverlayDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(VolkDMAOverlayDir)' == '$(MSBuildThisFileDirectory)'">
+    <ExternalIncludePath>$(VolkDMAOverlayDir)include;$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(VolkDMAOverlayDir)' == '$(MSBuildThisFileDirectory)'">
+    <ProjectReference Include="$(VolkDMAOverlayDir)VolkDMAOverlay.vcxproj">
+      <Project>{a050a907-4a25-477f-989d-3c50ddf3fafc}</Project>
+    </ProjectReference>
+  </ItemGroup>
+
+  <Target Name="VolkDMAOverlayCheckRequirements" BeforeTargets="ResolveProjectReferences;PrepareForBuild">
+    <Error Code="VOLKDMAOVERLAY001"
+           Condition="'$(Platform)' != 'x64'"
+           Text="VolkDMAOverlay only supports x64, but this project is building for '$(Platform)'." />
+    <!-- The app compiles imgui.h through VolkDMAOverlay's headers and links vcpkg's imgui.lib itself, so it needs the same static ImGui. -->
+    <Error Code="VOLKDMAOVERLAY004"
+           Condition="'$(VcpkgEnabled)' != 'true' or '$(VcpkgTriplet)' != 'x64-windows-static'"
+           Text="VolkDMAOverlay needs ImGui from vcpkg's x64-windows-static triplet, but this project's vcpkg triplet is '$(VcpkgTriplet)'. Set Configuration Properties > vcpkg > Triplet to x64-windows-static." />
+  </Target>
+
+  <Target Name="VolkDMAOverlayCheckCompileSettings" BeforeTargets="ClCompile" Condition="'@(ClCompile)' != ''">
+    <ItemGroup>
+      <_VolkDMAOverlayCheckedSource Include="@(ClCompile)" Condition="'%(ClCompile.ExcludedFromBuild)' != 'true' and '%(ClCompile.CompileAs)' != 'CompileAsC'" />
+    </ItemGroup>
+    <Error Code="VOLKDMAOVERLAY002"
+           Condition="'%(_VolkDMAOverlayCheckedSource.LanguageStandard)' == '' or '%(_VolkDMAOverlayCheckedSource.LanguageStandard)' == 'Default' or '%(_VolkDMAOverlayCheckedSource.LanguageStandard)' == 'stdcpp14' or '%(_VolkDMAOverlayCheckedSource.LanguageStandard)' == 'stdcpp17' or '%(_VolkDMAOverlayCheckedSource.LanguageStandard)' == 'stdcpp20'"
+           Text="VolkDMAOverlay requires C++23 or later, but this project compiles as '%(_VolkDMAOverlayCheckedSource.LanguageStandard)'. Set C/C++ > Language > C++ Language Standard to ISO C++23 (/std:c++23)." />
+    <Error Code="VOLKDMAOVERLAY003"
+           Condition="'%(_VolkDMAOverlayCheckedSource.RuntimeLibrary)' == 'MultiThreadedDLL' or '%(_VolkDMAOverlayCheckedSource.RuntimeLibrary)' == 'MultiThreadedDebugDLL'"
+           Text="VolkDMAOverlay is built with the static runtime (/MT, /MTd), but this project uses '%(_VolkDMAOverlayCheckedSource.RuntimeLibrary)'. Set C/C++ > Code Generation > Runtime Library to Multi-threaded (/MT) or Multi-threaded Debug (/MTd)." />
+  </Target>
+
+</Project>
