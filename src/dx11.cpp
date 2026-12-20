@@ -2,7 +2,9 @@
 #include <VolkLog/log.hh>
 #include <dxgi1_5.h>
 
+#pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dcomp.lib")
+#pragma comment(lib, "dxgi.lib")
 
 using namespace Microsoft::WRL;
 
