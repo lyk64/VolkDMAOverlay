@@ -12,6 +12,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="include\VolkDMAOverlay\draw.hh">
+      <Filter>include\VolkDMAOverlay</Filter>
+    </ClInclude>
     <ClInclude Include="include\VolkDMAOverlay\dx11.hh">
       <Filter>include\VolkDMAOverlay</Filter>
     </ClInclude>
@@ -53,6 +56,9 @@
     <ClInclude Include="src\fonts.hh">
       <Filter>src</Filter>
     </ClInclude>
+    <ClCompile Include="src\draw.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="src\dx11.cpp">
       <Filter>src</Filter>
     </ClCompile>

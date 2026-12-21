@@ -99,6 +99,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="include\VolkDMAOverlay\draw.hh" />
     <ClInclude Include="include\VolkDMAOverlay\dx11.hh" />
     <ClInclude Include="src\fonts.hh" />
     <ClInclude Include="include\VolkDMAOverlay\menu.hh" />
@@ -115,6 +116,7 @@
     <ClInclude Include="include\VolkDMAOverlay\win32.hh" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\draw.cpp" />
     <ClCompile Include="src\dx11.cpp" />
     <ClCompile Include="src\fonts.cpp" />
     <ClCompile Include="src\menu.cpp" />
