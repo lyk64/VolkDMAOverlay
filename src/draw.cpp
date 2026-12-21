@@ -1,4 +1,5 @@
 #include "include/VolkDMAOverlay/draw.hh"
+#include <algorithm>
 #include <cmath>
 
 namespace volk::overlay::draw {
@@ -19,6 +20,28 @@ void direction_arrow(ImDrawList* draw_list, ImVec2 center, float angle, const Ar
     const ImVec2 right{ back.x - side.x * side_length, back.y - side.y * side_length };
 
     draw_list->AddTriangleFilled(tip, left, right, color);
+}
+
+float label(ImDrawList* draw_list, ImVec2 anchor, std::string_view text, ImU32 color, Side side, ImU32 background) {
+    constexpr float padding = 2.0f;
+
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const ImVec2 size = ImGui::CalcTextSize(begin, end);
+    const ImVec2 position{ anchor.x - size.x * 0.5f, side == Side::Above ? anchor.y - size.y : anchor.y };
+
+    if (background & IM_COL32_A_MASK)
+        draw_list->AddRectFilled({ position.x - padding, position.y - padding }, { position.x + size.x + padding, position.y + size.y + padding }, background);
+    draw_list->AddText(position, color, begin, end);
+
+    return side == Side::Above ? position.y - padding : position.y + size.y + padding;
+}
+
+void fill_bar(ImDrawList* draw_list, ImVec2 min, ImVec2 max, float fraction, ImU32 color, ImU32 background) {
+    if (background & IM_COL32_A_MASK)
+        draw_list->AddRectFilled(min, max, background);
+    const float filled = (max.y - min.y) * std::clamp(fraction, 0.0f, 1.0f);
+    draw_list->AddRectFilled({ min.x, max.y - filled }, max, color);
 }
 
 } // namespace volk::overlay::draw
