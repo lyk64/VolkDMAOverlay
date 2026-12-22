@@ -44,4 +44,17 @@ void fill_bar(ImDrawList* draw_list, ImVec2 min, ImVec2 max, float fraction, ImU
     draw_list->AddRectFilled({ min.x, max.y - filled }, max, color);
 }
 
+void box(ImDrawList* draw_list, ImVec2 min, ImVec2 max, ImU32 color, float thickness) {
+    draw_list->AddRect(min, max, color, 0.0f, 0, thickness);
+}
+
+void box_3d(ImDrawList* draw_list, const BoxCorners& corners, ImU32 color, float thickness) {
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        for (const std::size_t axis : { 1, 2, 4 }) {
+            if (!(i & axis))
+                draw_list->AddLine(corners[i], corners[i | axis], color, thickness);
+        }
+    }
+}
+
 } // namespace volk::overlay::draw
